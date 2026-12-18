@@ -430,10 +430,26 @@ install_data(
 )
 
 # For source installs, create the atriumdm user and home directory directly.
-meson.add_install_script('systemd-sysusers', '/usr/lib/sysusers.d/atrium.conf',
-  skip_if_destdir: true)
-meson.add_install_script('systemd-tmpfiles', '--create', '/usr/lib/tmpfiles.d/atrium.conf',
-  skip_if_destdir: true)
+systemd_sysusers = find_program('systemd-sysusers', required: false)
+if systemd_sysusers.found()
+  meson.add_install_script(systemd_sysusers, '/usr/lib/sysusers.d/atrium.conf',
+    skip_if_destdir: true)
+else
+  atriumdm_user = run_command('id', '-u', 'atriumdm', check: false)
+  if atriumdm_user.returncode() != 0
+    warning('systemd-sysusers not found and the atriumdm user does not exist. Create the atriumdm system user manually (for example: useradd --system --home-dir /var/lib/atrium --create-home --shell /usr/sbin/nologin atriumdm).')
+  endif
+endif
+systemd_tmpfiles = find_program('systemd-tmpfiles', required: false)
+if systemd_tmpfiles.found()
+  meson.add_install_script(systemd_tmpfiles, '--create', '/usr/lib/tmpfiles.d/atrium.conf',
+    skip_if_destdir: true)
+else
+  atrium_home_dir = run_command('test', '-d', '/var/lib/atrium', check: false)
+  if atrium_home_dir.returncode() != 0
+    warning('systemd-tmpfiles not found and /var/lib/atrium does not exist. Create it manually with owner atriumdm:atriumdm and mode 0700 (for example: install -d -o atriumdm -g atriumdm -m 0700 /var/lib/atrium).')
+  endif
+endif
 
 # SELinux setup (Fedora only). Must run after the tmpfiles script above so
 # /var/lib/atrium exists when the setup script relabels it.
