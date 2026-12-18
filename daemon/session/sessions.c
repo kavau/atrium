@@ -52,7 +52,7 @@ static int try_exec_ok(const char *cmd) {
         end = strchr(p, ':');
         size_t dirlen = end ? (size_t)(end - p) : strlen(p);
         /* Do not stack-allocate - full cmd path is unbounded */
-        char  *full = NULL;
+        char *full = NULL;
         if (asprintf(&full, "%.*s/%s", (int)dirlen, p, cmd) < 0) {
             log_error("try_exec_ok: out of memory");
             return 0;
@@ -154,6 +154,8 @@ void sessions_free(void) {
 int sessions_scan(void) {
     sessions_free();
     char **xdg_dirs = xdg_env_get_session_dirs();
+    if (!xdg_dirs)
+        return 0; /* logged by xdg_env */
 
     for (size_t d = 0; xdg_dirs[d] != NULL; d++) {
         DIR *dir = opendir(xdg_dirs[d]);
